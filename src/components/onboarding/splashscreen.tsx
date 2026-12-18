@@ -59,7 +59,6 @@ export const SplashScreen = () => {
       >
         <Link
           to="/register"
-          disabled
           className="flex gap-3 px-20 py-2 border  border-gray-500  rounded-md hover:bg-foreground/10 hover:border-foreground transition-all duration-300 ease-out"
         >
           Get Started

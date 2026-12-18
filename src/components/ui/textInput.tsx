@@ -1,5 +1,5 @@
 type InputType = {
-  value: string
+  value: string | undefined
   setValue: (input: string) => void
   type: string
   name?: string

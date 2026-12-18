@@ -1,7 +1,7 @@
 import { PhoneInput } from 'react-international-phone'
 
 type PhoneInput = {
-  phone: string
+  phone: string | undefined
   setPhone: (phone: string) => void
 }
 

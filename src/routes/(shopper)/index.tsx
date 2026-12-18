@@ -1,7 +1,7 @@
 import { createFileRoute, redirect } from '@tanstack/react-router'
 import { queryOptions, useSuspenseQuery, useQuery } from '@tanstack/react-query'
 import { getShopperSession } from '#/shared/auth/auth'
-import { SplashScreen } from '#/component/onboarding/splashscreen'
+import { SplashScreen } from '@/components/onboarding/splashscreen'
 
 // const getShopperSessionQueryOption = () =>
 //   queryOptions({
