@@ -1,0 +1,28 @@
+@import 'tailwindcss';
+
+:root {
+  --react-international-phone-height: 40px;
+  --react-international-phone-font-size: 14px;
+  --react-international-phone-border-radius: 8px;
+  --react-international-phone-border-color: #d1d5db;
+}
+
+@theme {
+  --color-primary: #4a0a1f;
+  --text-normal: 10px;
+  --color-foreground: #e0a44a;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+}
