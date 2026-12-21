@@ -19,8 +19,10 @@ function RouteComponent() {
           </p>
         </div>
       </section>
-      <section className="flex-1 flex justify-center items-center">
-        <Outlet />
+      <section className="flex flex-1 justify-center items-start lg:items-center px-4 py-10 sm:px-8">
+        <div className="w-full max-w-lg">
+          <Outlet />
+        </div>
       </section>
     </main>
   )

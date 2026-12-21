@@ -246,6 +246,159 @@ Each section: the idea, the mistake I hit (if any), and the rule to remember.
 
 ---
 
+## 13. Axios interceptors: token refresh, built properly
+
+### What an interceptor is
+
+An interceptor is a function axios runs on **every** request or response, before your code sees it. A response
+interceptor takes two handlers:
+
+```ts
+instance.interceptors.response.use(
+  (response) => response,   // 1. runs for 2xx responses
+  async (error) => { ... }, // 2. runs for everything else (4xx, 5xx, network errors)
+)
+```
+
+What the error handler does decides what the caller receives:
+
+| The error handler... | The caller's `await api.get()`... |
+|---|---|
+| `throw something` | rejects with `something` (lands in `catch` / `onError`) |
+| `return value` | **resolves** with `value`, as if the request had succeeded |
+| `return instance(config)` | waits for that new request and gets its result |
+
+The third row is the trick behind token refresh: the caller never knows a retry happened.
+
+### Why refresh is needed
+
+- **Access token cookie:** short-lived (15 min here). It's sent with every request.
+- **Refresh token cookie:** long-lived (7 days). Its only job is to get a new access token from the refresh
+  endpoint.
+- The backend never refreshes on its own. When the access token expires, requests get **401**, and someone has
+  to call refresh.
+- Refreshing once when the app loads (in a context/useEffect) is not enough. A user who stays 20 minutes gets
+  401s. Refresh must happen **when a 401 happens**, so it belongs in the interceptor.
+
+### The finished interceptor (Ajora)
+
+```ts
+instance.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    if (!axios.isAxiosError(error)) throw error              // (a)
+
+    const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean }
+    const isAuthCall = originalRequest.url?.includes('/auth/') // (b)
+
+    if (error.response?.status === 401 && !originalRequest._retry && !isAuthCall) {
+      originalRequest._retry = true                           // (c)
+
+      const refreshPath = originalRequest.url?.startsWith('/api/admin')
+        ? '/api/admin/auth/refresh'
+        : originalRequest.url?.startsWith('/api/store-portal')
+          ? '/api/store-portal/auth/refresh'
+          : '/auth/refresh'                                   // (d)
+
+      try {
+        await instance.post(refreshPath)                      // (e)
+      } catch {
+        throw toApiError(error)                               // (f)
+      }
+      return instance(originalRequest)                        // (g)
+    }
+
+    throw toApiError(error)                                   // (h)
+  },
+)
+```
+
+What each part does:
+- **(a)** If it's not an axios error (a bug in your own code), rethrow it as is.
+- **(b)** Auth calls (login, register, refresh) must never trigger a refresh. A 401 from login means "wrong
+  password". A 401 from refresh means "really logged out".
+- **(c)** `_retry` is our own flag on the request config. It means "already retried once" and stops loops.
+- **(d)** Each role has its own refresh endpoint, chosen from the URL prefix.
+- **(e)** Use `instance`, not a global `api`. The server-side client has its own `baseURL` and cookie, and a
+  global client would lose them ("Invalid URL").
+- **(f)** Refresh failed, so the user is logged out. Throw the **original** 401 as an `ApiError`.
+- **(g)** The retry sits **outside** the `try`, so its own errors aren't mistaken for "refresh failed". It also
+  passes back through this interceptor, and since `_retry` is now true, it can't loop.
+- **(h)** Every other error ends here, as an `ApiError`.
+
+### The whole flow
+
+```
+GET /api/me → 401 (access token expired)
+  → interceptor: 401, not retried, not an auth call
+  → POST /auth/refresh → 200, new access cookie set by the browser
+  → retry GET /api/me → 200
+  → the caller gets the user and never saw the 401
+
+7 days later:
+GET /api/me → 401 → POST /auth/refresh → 401 → throw ApiError(401)
+  → getCurrentUserSession returns null → beforeLoad redirects to /login
+```
+
+### Traps I fell into (and what each one caused)
+
+| Mistake | What happened |
+|---|---|
+| `status !== 401` instead of `=== 401` | Refreshed on every 404/500 and never on an actual 401 |
+| `return instance(originalRequest)` outside the `if` | Every error retried forever: an **infinite loop** |
+| `return Promise.reject(error)` | The raw AxiosError leaked out, `isApiError` failed, so the 401 → null check broke and the toasts showed "Something went wrong" |
+| Retrying with the global `api` | The server client's `baseURL` and cookie were lost |
+| `try { refresh; return retry }` together | A failed retry was reported as "refresh failed" and the user was logged out wrongly |
+| Removed `return instance` from the factory | `createApiClient()` returned `undefined` |
+| `_retry: boolean` (required) | Says the field always exists, but it doesn't until we set it. Use `_retry?:` |
+| `Property '_retry' does not exist` | TS doesn't know our own field. Widen the type with `& { _retry?: boolean }`, or use module augmentation (`declare module 'axios'`) |
+
+### Rules for building any interceptor
+
+1. **Every exit is either `throw ApiError` or `return a response`.** Never leak raw errors; the rest of the app
+   depends on one error shape.
+2. **Every retry needs a stop condition.** Here that's the `_retry` flag plus `isAuthCall`.
+3. **Use the instance being configured**, never a global client.
+4. **Keep `try` blocks small:** wrap only the line whose failure you're handling.
+5. **Walk through every status by hand** (200, 400, 401, 401-after-refresh, 404, 500, network down) and ask:
+   what does the caller receive? Bugs show up quickly this way.
+
+### Later improvements
+
+- **Concurrent 401s:** three requests failing at once fire three refreshes. Share one promise:
+  `refreshPromise ??= instance.post(path).finally(() => (refreshPromise = null))`. This matters when the
+  backend rotates refresh tokens.
+- **SSR:** on reload, `beforeLoad` runs on the server. The server can refresh, but the new cookies don't reach
+  the browser. The simple fix is `ssr: false` on logged-in sections.
+- **Shared `/api/me`:** its URL doesn't say which role is asking, so it always uses the shopper refresh. Ask
+  the backend whether `/auth/refresh` works for all roles.
+
+---
+
+## 14. Session state: React Query, not AuthContext
+
+- `useAuth()` threw "must be used within a provider" because `<AuthProvider>` was never rendered (it wasn't even
+  exported). A context only works for components **inside** its provider.
+- I didn't need the context anyway. React Query's cache **is** a shared global store. Every component calling
+  `useQuery(currentUserQuery())` gets the same cached user, with one request.
+- Call the **query**, not the raw function. `getCurrentUserSession()` makes a request every time it runs;
+  `useQuery(...)` reads the cache.
+- One function, `getCurrentUserSession` (`/api/me`), for every role. `user.role` tells you who it is. Type
+  `role` as a union (`'SHOPPER' | 'ADMIN' | 'STORE'`) so typos become errors.
+- After login: `queryClient.invalidateQueries({ queryKey: ['currentUser'] })`. After logout:
+  `removeQueries(...)`. These replace `setUser` / `setIsAuthenticated`. Logged in = `!!user`.
+- Never call `setState` during render (e.g. `setUser(data)` in the component body). It re-renders and loops.
+- Each section's layout `beforeLoad` checks: no user → `/login`; wrong role → home. Frontend role checks only
+  affect what the user sees; the backend must enforce access.
+- `toast` inside a loader does nothing on a server render. Show messages on the page you redirect to.
+- When context **is** right: shared state that doesn't come from the server (theme, cart drawer open, form
+  drafts).
+- Login `onSuccess` crashed because `loginShopper` returned `response.data.data` (just the token expiry times),
+  and `data.data.message` read a property of `undefined`. In React Query v5, **an error thrown inside
+  `onSuccess` sends the mutation to `onError`**. Untyped `api.post` returned `any`, so TS couldn't warn me.
+
+---
+
 ## Checklist for the next project
 
 - [ ] One file per URL; no clashing `index.tsx` files.
@@ -258,3 +411,6 @@ Each section: the idea, the mistake I hit (if any), and the rule to remember.
       the session query.
 - [ ] Login, logout and refresh happen in the browser.
 - [ ] Clear old `localhost` cookies before testing auth.
+- [ ] Refresh on 401 inside the axios interceptor: `_retry` flag, skip auth calls, retry with `instance`,
+      always throw `ApiError`.
+- [ ] Session lives in React Query (one `currentUser` query), not a context.

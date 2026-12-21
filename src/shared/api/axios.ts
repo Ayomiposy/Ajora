@@ -1,5 +1,5 @@
 import axios from 'axios'
-import type { AxiosError } from 'axios'
+import type { AxiosError, InternalAxiosRequestConfig } from 'axios'
 import { ApiError } from './errors'
 import { getRequestHeader } from '@tanstack/react-start/server'
 import { createIsomorphicFn } from '@tanstack/react-start'
@@ -17,6 +17,7 @@ type ErrorEnvelope = {
 type ApiClientOptions = {
   baseURL?: string
   cookie?: string
+  refreshPath?: string
 }
 
 const isEnvelope = (body: unknown): body is ErrorEnvelope => {
@@ -72,9 +73,33 @@ export const createApiClient = ({
     (response) => response,
     async (error) => {
       if (!axios.isAxiosError(error)) throw error
-      const apiError = toApiError(error)
 
-      throw apiError
+      const originalRequest = error.config as InternalAxiosRequestConfig & {
+        _retry: boolean
+      }
+
+      const isAuthCall = originalRequest.url?.includes('/auth/')
+
+      if (
+        error.response?.status === 401 &&
+        !originalRequest._retry &&
+        !isAuthCall
+      ) {
+        originalRequest._retry = true
+        const refreshPath = originalRequest.url?.startsWith('/api/admin')
+          ? '/api/admin/auth/refresh'
+          : originalRequest.url?.startsWith('/api/store-portal')
+            ? '/api/store-portal/auth/refresh'
+            : '/auth/refresh'
+
+        try {
+          await instance.post(refreshPath)
+        } catch {
+          throw toApiError(error)
+        }
+        return instance(originalRequest)
+      }
+      throw toApiError(error)
     },
   )
   return instance

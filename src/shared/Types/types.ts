@@ -25,3 +25,21 @@ export type CurrentUserType = {
 }
 
 export type ShopperResponse = ApiResponse<CurrentUserType>
+
+export type shopperUserType = {
+  firstName: string
+  lastName: string
+  phoneNumber: string
+  whatsappSameAsPhone: boolean
+  whatsappNumber: string
+  email: string
+  password: string
+  confirmPassword: string
+  acceptTerms: boolean
+}
+
+export type loginShopperType = {
+  email: string
+  password: string
+  rememberMe: boolean
+}
