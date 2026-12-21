@@ -9,13 +9,21 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as ForgotPasswordRouteRouteImport } from './routes/forgotPassword/route'
 import { Route as shopperIndexRouteImport } from './routes/(shopper)/index'
 import { Route as shopperauthRouteRouteImport } from './routes/(shopper)/(auth)/route'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
+import { Route as ForgotPasswordIndexRouteImport } from './routes/forgotPassword/index'
 import { Route as StoreIndexRouteImport } from './routes/store/index'
 import { Route as shopperauthLoginRouteImport } from './routes/(shopper)/(auth)/login'
 import { Route as shopperauthRegisterRouteImport } from './routes/(shopper)/(auth)/register'
+import { Route as featuresshopperHomepageIndexRouteImport } from './routes/(features)/(shopper)/homepage/index'
 
+const ForgotPasswordRouteRoute = ForgotPasswordRouteRouteImport.update({
+  id: '/forgotPassword',
+  path: '/forgotPassword',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const shopperIndexRoute = shopperIndexRouteImport.update({
   id: '/(shopper)/',
   path: '/',
@@ -29,6 +37,11 @@ const AdminIndexRoute = AdminIndexRouteImport.update({
   id: '/admin/',
   path: '/admin/',
   getParentRoute: () => rootRouteImport,
+} as any)
+const ForgotPasswordIndexRoute = ForgotPasswordIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => ForgotPasswordRouteRoute,
 } as any)
 const StoreIndexRoute = StoreIndexRouteImport.update({
   id: '/store/',
@@ -45,54 +58,95 @@ const shopperauthRegisterRoute = shopperauthRegisterRouteImport.update({
   path: '/register',
   getParentRoute: () => shopperauthRouteRoute,
 } as any)
+const featuresshopperHomepageIndexRoute =
+  featuresshopperHomepageIndexRouteImport.update({
+    id: '/(features)/(shopper)/homepage/',
+    path: '/homepage/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
+  '/forgotPassword': typeof ForgotPasswordRouteRouteWithChildren
   '/': typeof shopperIndexRoute
   '/admin/': typeof AdminIndexRoute
+  '/forgotPassword/': typeof ForgotPasswordIndexRoute
   '/store/': typeof StoreIndexRoute
   '/login': typeof shopperauthLoginRoute
   '/register': typeof shopperauthRegisterRoute
+  '/homepage/': typeof featuresshopperHomepageIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof shopperIndexRoute
   '/admin': typeof AdminIndexRoute
+  '/forgotPassword': typeof ForgotPasswordIndexRoute
   '/store': typeof StoreIndexRoute
   '/login': typeof shopperauthLoginRoute
   '/register': typeof shopperauthRegisterRoute
+  '/homepage': typeof featuresshopperHomepageIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
+  '/forgotPassword': typeof ForgotPasswordRouteRouteWithChildren
   '/(shopper)/(auth)': typeof shopperauthRouteRouteWithChildren
   '/(shopper)/': typeof shopperIndexRoute
   '/admin/': typeof AdminIndexRoute
+  '/forgotPassword/': typeof ForgotPasswordIndexRoute
   '/store/': typeof StoreIndexRoute
   '/(shopper)/(auth)/login': typeof shopperauthLoginRoute
   '/(shopper)/(auth)/register': typeof shopperauthRegisterRoute
+  '/(features)/(shopper)/homepage/': typeof featuresshopperHomepageIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/admin/' | '/store/' | '/login' | '/register'
+  fullPaths:
+    | '/forgotPassword'
+    | '/'
+    | '/admin/'
+    | '/forgotPassword/'
+    | '/store/'
+    | '/login'
+    | '/register'
+    | '/homepage/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/admin' | '/store' | '/login' | '/register'
+  to:
+    | '/'
+    | '/admin'
+    | '/forgotPassword'
+    | '/store'
+    | '/login'
+    | '/register'
+    | '/homepage'
   id:
     | '__root__'
+    | '/forgotPassword'
     | '/(shopper)/(auth)'
     | '/(shopper)/'
     | '/admin/'
+    | '/forgotPassword/'
     | '/store/'
     | '/(shopper)/(auth)/login'
     | '/(shopper)/(auth)/register'
+    | '/(features)/(shopper)/homepage/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
+  ForgotPasswordRouteRoute: typeof ForgotPasswordRouteRouteWithChildren
   shopperauthRouteRoute: typeof shopperauthRouteRouteWithChildren
   shopperIndexRoute: typeof shopperIndexRoute
   AdminIndexRoute: typeof AdminIndexRoute
   StoreIndexRoute: typeof StoreIndexRoute
+  featuresshopperHomepageIndexRoute: typeof featuresshopperHomepageIndexRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/forgotPassword': {
+      id: '/forgotPassword'
+      path: '/forgotPassword'
+      fullPath: '/forgotPassword'
+      preLoaderRoute: typeof ForgotPasswordRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/(shopper)/': {
       id: '/(shopper)/'
       path: '/'
@@ -113,6 +167,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/'
       preLoaderRoute: typeof AdminIndexRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/forgotPassword/': {
+      id: '/forgotPassword/'
+      path: '/'
+      fullPath: '/forgotPassword/'
+      preLoaderRoute: typeof ForgotPasswordIndexRouteImport
+      parentRoute: typeof ForgotPasswordRouteRoute
     }
     '/store/': {
       id: '/store/'
@@ -135,8 +196,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof shopperauthRegisterRouteImport
       parentRoute: typeof shopperauthRouteRoute
     }
+    '/(features)/(shopper)/homepage/': {
+      id: '/(features)/(shopper)/homepage/'
+      path: '/homepage'
+      fullPath: '/homepage/'
+      preLoaderRoute: typeof featuresshopperHomepageIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
+
+interface ForgotPasswordRouteRouteChildren {
+  ForgotPasswordIndexRoute: typeof ForgotPasswordIndexRoute
+}
+
+const ForgotPasswordRouteRouteChildren: ForgotPasswordRouteRouteChildren = {
+  ForgotPasswordIndexRoute: ForgotPasswordIndexRoute,
+}
+
+const ForgotPasswordRouteRouteWithChildren =
+  ForgotPasswordRouteRoute._addFileChildren(ForgotPasswordRouteRouteChildren)
 
 interface shopperauthRouteRouteChildren {
   shopperauthLoginRoute: typeof shopperauthLoginRoute
@@ -152,10 +231,12 @@ const shopperauthRouteRouteWithChildren =
   shopperauthRouteRoute._addFileChildren(shopperauthRouteRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
+  ForgotPasswordRouteRoute: ForgotPasswordRouteRouteWithChildren,
   shopperauthRouteRoute: shopperauthRouteRouteWithChildren,
   shopperIndexRoute: shopperIndexRoute,
   AdminIndexRoute: AdminIndexRoute,
   StoreIndexRoute: StoreIndexRoute,
+  featuresshopperHomepageIndexRoute: featuresshopperHomepageIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

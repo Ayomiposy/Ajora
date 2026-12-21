@@ -1,6 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react'
-import { api } from '../shared/api/axios'
-import { isAxiosError } from 'axios'
+import { api } from '../src/shared/api/axios'
 
 type AuthContextType = {
   isAuthenticated: boolean
@@ -10,7 +9,7 @@ type AuthContextType = {
 }
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
 
-const AuthProvider = ({ children }: { children: ReactNode }) => {
+export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [isAuthenticated, setIsAuthenticated] = useState(false)
   const [user, setUser] = useState<any | undefined>(undefined)
 

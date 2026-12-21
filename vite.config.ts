@@ -7,6 +7,7 @@ import viteReact from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { nitro } from 'nitro/vite'
 import { defineHandler, proxyRequest } from 'nitro/h3'
+import svgr from 'vite-plugin-svgr'
 
 /*
  * DEV PROXY: how requests to the backend work while running `bun run dev`
@@ -65,6 +66,7 @@ export default defineConfig(({ mode }) => {
       tailwindcss(),
       tanstackStart(),
       viteReact(),
+      svgr(),
     ],
   }
 })
